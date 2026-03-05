@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class AudioSettingsManager : MonoBehaviour
 {
@@ -11,128 +12,162 @@ public class AudioSettingsManager : MonoBehaviour
     public Slider musicSlider;
     public Slider sfxSlider;
 
-    [Header("UI Icons")]
-    public Image musicIcon;
+    [Header("UI Icons - Music")]
+    [Tooltip("Ikon untuk tombol audio musik")]
+    public Image audioIcon;
+    [Tooltip("Teks label tombol toggle musik")]
+    public TextMeshProUGUI toggleLabel;
+
+    [Header("UI Icons - SFX")]
+    [Tooltip("Ikon untuk audio SFX")]
     public Image sfxIcon;
 
-    [Header("Sprites")]
-    public Sprite audioOnSprite;
-    public Sprite audioOffSprite;
+    [Header("Sprites Volume - Music")]
+    [Tooltip("Ikon saat volume penuh (3 gelombang)")]
+    public Sprite volumeHighSprite;
+    [Tooltip("Ikon saat volume sedang (2 gelombang)")]
+    public Sprite volumeMidSprite;
+    [Tooltip("Ikon saat volume kecil (1 gelombang)")]
+    public Sprite volumeLowSprite;
+    [Tooltip("Ikon saat volume 0 / mute")]
+    public Sprite volumeMuteSprite;
 
-    bool musicOn;
-    bool sfxOn;
+    [Header("Sprites Volume - SFX")]
+    [Tooltip("Ikon SFX saat volume penuh (3 gelombang)")]
+    public Sprite sfxHighSprite;
+    [Tooltip("Ikon SFX saat volume sedang (2 gelombang)")]
+    public Sprite sfxMidSprite;
+    [Tooltip("Ikon SFX saat volume kecil (1 gelombang)")]
+    public Sprite sfxLowSprite;
+    [Tooltip("Ikon SFX saat volume 0 / mute")]
+    public Sprite sfxMuteSprite;
+
+    bool audioOn;
 
     void Start()
     {
         // Load data
-        musicOn = PlayerPrefs.GetInt("MusicOn", 1) == 1;
-        sfxOn = PlayerPrefs.GetInt("SfxOn", 1) == 1;
+        audioOn = PlayerPrefs.GetInt("AudioOn", 1) == 1;
 
         float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
         float sfxVol = PlayerPrefs.GetFloat("SfxVolume", 1f);
 
-        // Set slider
-        musicSlider.value = musicVol;
-        sfxSlider.value = sfxVol;
+        if (musicSlider != null) musicSlider.value = musicVol;
+        if (sfxSlider != null) sfxSlider.value = sfxVol;
 
+        ApplyAudioMuteState();
         ApplyMusic(musicVol);
         ApplySFX(sfxVol);
-        UpdateIcons();
+        UpdateIcon();
+        UpdateSfxIcon();
     }
 
-    // ================= MUSIC =================
-    public void ToggleMusic()
+    // ================= GLOBAL AUDIO TOGGLE =================
+    public void ToggleAudio()
     {
-        musicOn = !musicOn;
-        PlayerPrefs.SetInt("MusicOn", musicOn ? 1 : 0);
-
-        ApplyMusic(musicSlider.value);
-        UpdateIcons();
+        audioOn = !audioOn;
+        PlayerPrefs.SetInt("AudioOn", audioOn ? 1 : 0);
+        ApplyAudioMuteState();
+        UpdateIcon();
     }
 
+    private void ApplyAudioMuteState()
+    {
+        if (musicSource != null)
+            musicSource.mute = !audioOn;
+    }
+
+
+
+    // ================= SLIDERS =================
     public void OnMusicSlider(float value)
     {
-        musicOn = value > 0;
         PlayerPrefs.SetFloat("MusicVolume", value);
-        PlayerPrefs.SetInt("MusicOn", musicOn ? 1 : 0);
-
         ApplyMusic(value);
-        UpdateIcons();
+        UpdateIcon(value); // kirim nilai langsung
     }
 
     void ApplyMusic(float volume)
     {
         if (musicSource == null) return;
-
-        musicSource.mute = !musicOn;
-        musicSource.volume = musicOn ? volume : 0f;
-    }
-
-    // ================= SFX =================
-    public void ToggleSFX()
-    {
-        sfxOn = !sfxOn;
-        PlayerPrefs.SetInt("SfxOn", sfxOn ? 1 : 0);
-
-        ApplySFX(sfxSlider.value);
-        UpdateIcons();
+        musicSource.volume = volume;
     }
 
     public void OnSfxSlider(float value)
     {
-        sfxOn = value > 0;
         PlayerPrefs.SetFloat("SfxVolume", value);
-        PlayerPrefs.SetInt("SfxOn", sfxOn ? 1 : 0);
-
         ApplySFX(value);
-        UpdateIcons();
+        UpdateSfxIcon(value); // kirim nilai langsung
     }
 
     void ApplySFX(float volume)
     {
+        if (sfxSources == null) return;
         foreach (AudioSource sfx in sfxSources)
-        {
-            if (sfx == null) continue;
+            if (sfx != null) sfx.volume = volume;
+    }
 
-            sfx.mute = !sfxOn;
-            sfx.volume = sfxOn ? volume : 0f;
+    // ================= ICONS =================
+    void UpdateIcon(float vol = -1f)
+    {
+        if (audioIcon != null)
+        {
+            // Kalau tidak ada value masuk, baca dari slider
+            float v = vol >= 0f ? vol : (musicSlider != null ? musicSlider.value : 1f);
+            audioIcon.sprite = GetVolumeSprite(v, audioOn, volumeHighSprite, volumeMidSprite, volumeLowSprite, volumeMuteSprite);
+        }
+        if (toggleLabel != null)
+            toggleLabel.text = audioOn ? "Mute" : "Unmute";
+    }
+
+    void UpdateSfxIcon(float vol = -1f)
+    {
+        Debug.Log($"[SFX] UpdateSfxIcon dipanggil vol={vol}");
+        if (sfxIcon != null)
+        {
+            float v = vol >= 0f ? vol : (sfxSlider != null ? sfxSlider.value : 1f);
+            Sprite chosen = GetVolumeSprite(v, true, sfxHighSprite, sfxMidSprite, sfxLowSprite, sfxMuteSprite);
+            Debug.Log($"[SFX] v={v}, chosen={chosen?.name}");
+            sfxIcon.sprite = chosen;
+        }
+        else
+        {
+            Debug.LogWarning("[SFX] sfxIcon belum di-assign!");
         }
     }
 
-    // ================= ICON =================
-    void UpdateIcons()
+    Sprite GetVolumeSprite(float vol, bool isOn, Sprite high, Sprite mid, Sprite low, Sprite mute)
     {
-        if (musicIcon != null)
-            musicIcon.sprite = musicOn ? audioOnSprite : audioOffSprite;
-
-        if (sfxIcon != null)
-            sfxIcon.sprite = sfxOn ? audioOnSprite : audioOffSprite;
+        if (!isOn || vol <= 0f) return mute;
+        if (vol <= 0.33f) return low;
+        if (vol <= 0.66f) return mid;
+        return high;
     }
 
     // ================= DEBUG/RESET =================
     /// <summary>
-    /// Reset semua audio settings ke default (musik ON, volume 100%).
+    /// Reset semua audio settings ke default (Audio ON, volume 100%).
     /// </summary>
     [ContextMenu("Reset Audio Settings")]
     public void ResetAudioSettings()
     {
-        PlayerPrefs.SetInt("MusicOn", 1);
-        PlayerPrefs.SetInt("SfxOn", 1);
+        PlayerPrefs.SetInt("AudioOn", 1);
         PlayerPrefs.SetFloat("MusicVolume", 1f);
         PlayerPrefs.SetFloat("SfxVolume", 1f);
         PlayerPrefs.Save();
 
-        musicOn = true;
-        sfxOn = true;
+        audioOn = true;
 
         if (musicSlider != null) musicSlider.value = 1f;
         if (sfxSlider != null) sfxSlider.value = 1f;
 
+        ApplyAudioMuteState();
         ApplyMusic(1f);
         ApplySFX(1f);
-        UpdateIcons();
+        UpdateIcon();
+        UpdateSfxIcon();
 
-        Debug.Log("Audio settings reset! Music ON, Volume 100%");
+        Debug.Log("Audio settings reset!");
     }
 
     /// <summary>

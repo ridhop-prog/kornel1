@@ -92,12 +92,19 @@ public class LevelManager : MonoBehaviour
     /// </summary>
     public static bool IsLevelUnlocked(int level)
     {
-        // Level 1 selalu terbuka
         if (level <= 1) return true;
-        
-        // Cek level tersimpan
         int savedLevel = PlayerPrefs.GetInt(LEVEL_KEY, 1);
         return level <= savedLevel;
+    }
+
+    /// <summary>
+    /// Check apakah season sudah terbuka.
+    /// Season 1 selalu terbuka, season N terbuka jika season N-1 sudah selesai.
+    /// </summary>
+    public static bool IsSeasonUnlocked(int season)
+    {
+        if (season <= 1) return true;
+        return PlayerPrefs.GetInt($"Season_{season - 1}_Completed", 0) == 1;
     }
 
     /// <summary>
@@ -235,6 +242,9 @@ public class LevelManager : MonoBehaviour
     private void CompleteSeason()
     {
         Debug.Log($"Season {currentSeason} Complete!");
+
+        // Tandai season ini sebagai selesai agar season berikutnya terbuka
+        PlayerPrefs.SetInt($"Season_{currentSeason}_Completed", 1);
         
         int nextSeason = currentSeason + 1;
         PlayerPrefs.SetInt(SEASON_KEY, nextSeason);
@@ -259,6 +269,9 @@ public class LevelManager : MonoBehaviour
     {
         PlayerPrefs.SetInt(SEASON_KEY, 1);
         PlayerPrefs.SetInt(LEVEL_KEY, 1);
+        // Hapus juga semua tanda season selesai
+        for (int i = 1; i <= 10; i++)
+            PlayerPrefs.DeleteKey($"Season_{i}_Completed");
         PlayerPrefs.Save();
         currentLevel = 1;
         Debug.Log("All progress reset! Only Level 1 is unlocked.");

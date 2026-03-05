@@ -15,6 +15,7 @@ public class LevelCompletePanel : MonoBehaviour
 
     [Header("Panel References")]
     [SerializeField] private GameObject panelContainer;
+    [SerializeField] private Image titleBackground;
     [SerializeField] private TextMeshProUGUI levelCompleteText;
     [SerializeField] private TextMeshProUGUI timeText;
     
@@ -24,6 +25,9 @@ public class LevelCompletePanel : MonoBehaviour
     
     [Tooltip("3 Image untuk bintang setengah (HalfStar1, HalfStar2, HalfStar3) - posisi sama dengan bintang penuh")]
     [SerializeField] private Image[] starHalfImages;
+
+    [Tooltip("3 Image untuk bintang kosong (EmptyStar1, EmptyStar2, EmptyStar3) - posisi sebagai background bintang")]
+    [SerializeField] private Image[] starEmptyImages;
     
     [Header("Buttons")]
     [SerializeField] private Button nextLevelButton;
@@ -181,6 +185,19 @@ public class LevelCompletePanel : MonoBehaviour
                 {
                     star.transform.localScale = Vector3.zero;
                     star.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        // Tampilkan bintang kosong sebagai dasar
+        if (starEmptyImages != null)
+        {
+            foreach (Image star in starEmptyImages)
+            {
+                if (star != null)
+                {
+                    star.transform.localScale = Vector3.one;
+                    star.gameObject.SetActive(true);
                 }
             }
         }
